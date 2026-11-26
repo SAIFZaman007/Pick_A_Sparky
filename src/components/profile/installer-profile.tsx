@@ -1,17 +1,4 @@
-import {
-  BadgeCheck,
-  ClipboardCheck,
-  Clock,
-  FileText,
-  Leaf,
-  type LucideIcon,
-  MapPin,
-  MapPinned,
-  PoundSterling,
-  ShieldCheck,
-  Sun,
-  Zap,
-} from "lucide-react";
+import { Clock, MapPin, MapPinned, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -26,30 +13,21 @@ import {
   InstallerLogo,
 } from "@/components/sections/installer-card";
 import { JsonLd } from "@/components/sections/json-ld";
-import { PostcodeForm } from "@/components/sections/postcode-form";
+import { QuoteCtaBar } from "@/components/sections/quote-cta-bar";
 import { ReviewCard } from "@/components/sections/reviews";
 import { CheckBullet } from "@/components/ui/icon-badge";
-import { Container } from "@/components/ui/layout";
+import { Container, Eyebrow } from "@/components/ui/layout";
 import { StarRating } from "@/components/ui/star-rating";
-import { accreditationLabels, serviceLabels } from "@/content/labels";
+import { serviceLabels } from "@/content/labels";
 import { entityId, installerSchema, webPageSchema } from "@/lib/seo";
 import { installerPath, locationPath, routes } from "@/lib/site";
 import type {
-  AccreditationScheme,
+  AccreditationSchemeInfo,
   InstallerDetail,
   InstallerCard as InstallerSummary,
   Review,
 } from "@/lib/types";
-import { cn } from "@/lib/utils";
-
-const accreditationIcons: Record<AccreditationScheme, LucideIcon> = {
-  ozev: Leaf,
-  napit: ShieldCheck,
-  niceic: BadgeCheck,
-  trustmark: ClipboardCheck,
-  mcs: Sun,
-  elecsa: Zap,
-};
+import { cn, formatMiles } from "@/lib/utils";
 
 type InstallerProfileProps = {
   installer: InstallerDetail;
@@ -60,6 +38,8 @@ type InstallerProfileProps = {
   similar: InstallerSummary[];
   /** Page path of each listed area that has a published location page, by area name. */
   areaLinks?: Record<string, string>;
+  /** The accreditation schemes (names, badges, card text and links to their pages). */
+  schemes?: AccreditationSchemeInfo[];
 };
 
 /** The page's H2 style: also used by the "We cover ..." title in Areas covered. */
@@ -82,13 +62,6 @@ function Heading({
   );
 }
 
-/** The three reassurances under the closing banner's headline. */
-const ctaPoints: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Zap, title: "Trusted", text: "installers" },
-  { icon: FileText, title: "Compare", text: "multiple quotes" },
-  { icon: PoundSterling, title: "Free", text: "to use" },
-];
-
 /** Everything on an installer profile between the header and the locations directory. */
 export function InstallerProfile({
   installer,
@@ -96,6 +69,7 @@ export function InstallerProfile({
   reviews,
   similar,
   areaLinks = {},
+  schemes = [],
 }: InstallerProfileProps) {
   const name = installer.business_name;
   const path = installerPath(installer.slug);
@@ -118,7 +92,7 @@ export function InstallerProfile({
     ["Based in", `${installer.town} (${installer.postcode_district})`],
     [
       "Service area",
-      `Within ${installer.coverage.radius_miles} ${installer.coverage.radius_miles === 1 ? "mile" : "miles"} of ${installer.town}`,
+      `Within ${formatMiles(installer.coverage.radius_miles)} ${installer.coverage.radius_miles === 1 ? "mile" : "miles"} of ${installer.town}`,
     ],
     [
       "Services",
@@ -303,41 +277,66 @@ export function InstallerProfile({
 
           {installer.accreditations.length > 0 ? (
             <section aria-labelledby="accreditations-heading">
-              <Heading id="accreditations-heading">
+              <Eyebrow>Trusted standards</Eyebrow>
+              <Heading id="accreditations-heading" className="mt-2">
                 Accreditations &amp; Registrations
               </Heading>
-              <p className="mt-1 text-xs">
-                Industry schemes and registrations held by {name}.
-              </p>
-              <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <span
+                aria-hidden
+                className="mt-3 block h-1 w-12 rounded-full bg-primary"
+              />
+              <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {installer.accreditations.map((accreditation) => {
-                  const Icon = accreditationIcons[accreditation.scheme];
-                  const label = accreditationLabels[accreditation.scheme];
+                  const scheme = schemes.find(
+                    (item) => item.key === accreditation.scheme,
+                  );
+                  const name =
+                    scheme?.name ?? accreditation.scheme.toUpperCase();
+                  // The scheme's page, once the team has published it with content.
+                  const href = scheme?.href ?? null;
                   return (
                     <li
                       key={accreditation.scheme}
-                      className="flex flex-col rounded-lg border border-line bg-white p-4 shadow-soft"
+                      className={cn(
+                        "relative flex flex-col rounded-2xl border border-line bg-white p-6 shadow-soft",
+                        href &&
+                          "transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-card has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary/50",
+                      )}
                     >
-                      <span
-                        aria-hidden
-                        className="inline-flex size-9 items-center justify-center rounded-md bg-[#f0fdf4] text-primary"
-                      >
-                        <Icon className="size-[18px]" strokeWidth={1.75} />
-                      </span>
-                      <h3 className="mt-4 text-sm font-semibold">
-                        {label.title}
-                      </h3>
-                      <p className="mt-1.5 flex-1 text-[11px] leading-[15px]">
-                        {label.text}
+                      <p className="text-3xl font-extrabold leading-none tracking-[-0.02em] text-ink">
+                        {href ? (
+                          // The whole card is the link: this one stretches over it.
+                          <Link
+                            href={href}
+                            className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                          >
+                            {name}
+                            <span className="sr-only">
+                              : read about this accreditation
+                            </span>
+                          </Link>
+                        ) : (
+                          name
+                        )}
                       </p>
-                      {accreditation.registration_number ? (
-                        <p className="mt-2 text-[11px] leading-[15px] text-subtle">
-                          Registration no. {accreditation.registration_number}
-                        </p>
+                      {scheme?.badge ? (
+                        <span className="mt-4 inline-flex w-fit items-center rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-forest">
+                          {scheme.badge}
+                        </span>
                       ) : null}
+                      <h3 className="mt-4 text-base font-bold text-ink">
+                        {scheme?.card_title ?? name}
+                      </h3>
+                      {scheme?.card_text ? (
+                        <p className="mt-2 flex-1 text-sm leading-relaxed">
+                          {scheme.card_text}
+                        </p>
+                      ) : (
+                        <span className="flex-1" />
+                      )}
                       {accreditation.verified ? (
-                        <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-primary-dark">
-                          <CheckBullet className="size-3.5" />
+                        <p className="mt-4 flex items-center gap-1.5 text-xs font-medium text-primary-dark">
+                          <CheckBullet className="size-4" />
                           Verified by PickASparky
                         </p>
                       ) : null}
@@ -402,7 +401,8 @@ export function InstallerProfile({
               </div>
             </div>
             <p className="mt-2 text-xs">
-              Approximate coverage: within {installer.coverage.radius_miles}{" "}
+              Approximate coverage: within{" "}
+              {formatMiles(installer.coverage.radius_miles)}{" "}
               {installer.coverage.radius_miles === 1 ? "mile" : "miles"} of{" "}
               {installer.town}.
             </p>
@@ -467,85 +467,7 @@ export function InstallerProfile({
         </div>
 
         {/* Closing call to action */}
-        <section
-          aria-labelledby="profile-cta-heading"
-          className="relative isolate mt-14 overflow-hidden rounded-2xl border border-[#d9efe6] bg-gradient-to-r from-[#f2f9f8] via-[#f2f9f7] to-[#e9f5f1] lg:mt-[76px]"
-        >
-          <svg
-            aria-hidden
-            viewBox="0 0 600 300"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full w-[48%] text-[#e1f2ec] lg:block"
-          >
-            <path
-              d="M330 0H600V300H0C70 215 215 145 330 0Z"
-              fill="currentColor"
-            />
-          </svg>
-          <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)] lg:items-center lg:gap-8 lg:px-9 lg:py-10">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary-dark">
-                Ready to get started?
-              </p>
-              <h2
-                id="profile-cta-heading"
-                className="mt-2.5 max-w-[640px] text-[24px] font-bold leading-[1.25] tracking-[-0.01em] sm:text-[28px] lg:text-[24px] xl:text-[26px]"
-              >
-                Compare up to 5 quotes from trusted EV charger installers in
-                your area
-              </h2>
-              <p className="mt-3 text-[15px]">
-                It&apos;s free, fast and there&apos;s no obligation.
-              </p>
-              <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-4 sm:flex-nowrap sm:gap-x-0">
-                {ctaPoints.map((point, index) => (
-                  <li
-                    key={point.title}
-                    className={cn(
-                      "flex items-center gap-2.5 sm:pr-4 xl:gap-3 xl:pr-5",
-                      index > 0 &&
-                        "sm:border-l sm:border-[#d7efe6] sm:pl-4 xl:pl-5",
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className="flex size-9 shrink-0 items-center xl:size-10 justify-center rounded-full bg-[#ddf2ea] text-primary"
-                    >
-                      <point.icon className="size-5" strokeWidth={1.75} />
-                    </span>
-                    <span className="text-[13px] leading-[1.35] whitespace-nowrap xl:text-sm">
-                      <span className="block font-semibold text-ink">
-                        {point.title}
-                      </span>
-                      {point.text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="relative">
-              <svg
-                aria-hidden
-                viewBox="0 0 40 44"
-                className="pointer-events-none absolute -top-9 -right-3 hidden h-11 w-10 text-primary lg:block"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-              >
-                <path d="M9 4 6 17" />
-                <path d="M32 14 21 22" />
-                <path d="M36 30 27 31" />
-              </svg>
-              <PostcodeForm
-                id="profile-cta-postcode"
-                variant="inline"
-                large
-                className="w-full"
-              />
-            </div>
-          </div>
-        </section>
+        <QuoteCtaBar id="profile-cta" className="mt-14 lg:mt-[76px]" />
       </Container>
 
       <JsonLd
